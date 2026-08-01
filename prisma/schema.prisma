@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  passwordHash  String    @map("password_hash")
+  avatar        String?
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  watchlists    Watchlist[]
+  savedScreens  SavedScreen[]
+  sessions      Session[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model Company {
+  id          String   @id @default(cuid())
+  symbol      String   @unique
+  name        String
+  sector      String?
+  industry    String?
+  isin        String?  @unique
+  bseCode     String?  @map("bse_code")
+  marketCap   BigInt?  @map("market_cap")
+  pe          Float?
+  debtToEquity Float?  @map("debt_to_equity")
+  revenueGrowth Float? @map("revenue_growth")
+  marginTrend  Float?  @map("margin_trend")
+  promoterHolding Float? @map("promoter_holding")
+  promoterChange  Float? @map("promoter_change")
+  listingDate  DateTime? @map("listing_date")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  prices       StockPrice[]
+  filings      Filing[]
+  news         News[]
+  watchlists   Watchlist[]
+
+  @@map("companies")
+}
+
+model StockPrice {
+  id        String   @id @default(cuid())
+  companyId String   @map("company_id")
+  price     Decimal  @db.Decimal(12, 2)
+  change    Decimal  @db.Decimal(12, 2)
+  changePercent Decimal @db.Decimal(5, 2) @map("change_percent")
+  volume    BigInt?
+  high      Decimal? @db.Decimal(12, 2)
+  low       Decimal? @db.Decimal(12, 2)
+  open      Decimal? @db.Decimal(12, 2)
+  prevClose Decimal? @db.Decimal(12, 2) @map("prev_close")
+  timestamp DateTime @default(now())
+  source    String   @default("nse")
+  isDelayed Boolean  @default(true) @map("is_delayed")
+
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, timestamp])
+  @@map("stock_prices")
+}
+
+model Filing {
+  id          String   @id @default(cuid())
+  companyId   String   @map("company_id")
+  type        String
+  period      String?
+  filingDate  DateTime @map("filing_date")
+  sourceUrl   String?  @map("source_url")
+  rawText     String?  @map("raw_text")
+  aiSummary   String?  @map("ai_summary")
+  toneScore   Float?   @map("tone_score")
+  isProcessed Boolean  @default(false) @map("is_processed")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  flags       Flag[]
+
+  @@index([companyId, filingDate])
+  @@map("filings")
+}
+
+model Flag {
+  id          String   @id @default(cuid())
+  filingId    String   @map("filing_id")
+  flagType    String   @map("flag_type")
+  title       String
+  description String
+  citation    String
+  confidence  Float
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  filing      Filing   @relation(fields: [filingId], references: [id], onDelete: Cascade)
+
+  @@map("flags")
+}
+
+model News {
+  id          String   @id @default(cuid())
+  companyId   String?  @map("company_id")
+  title       String
+  summary     String?
+  source      String
+  sourceUrl   String   @map("source_url")
+  publishedAt DateTime @map("published_at")
+  isFiling    Boolean  @default(false) @map("is_filing")
+  sentiment   Float?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  company     Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, publishedAt])
+  @@map("news")
+}
+
+model Watchlist {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+  companyId     String   @map("company_id")
+  alertEnabled  Boolean  @default(false) @map("alert_enabled")
+  alertPrice    Decimal? @db.Decimal(12, 2) @map("alert_price")
+  alertType     String?  @map("alert_type")
+  addedAt       DateTime @default(now()) @map("added_at")
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId])
+  @@map("watchlists")
+}
+
+model SavedScreen {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  name      String
+  filters   Json
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("saved_screens")
+}
+
+model PriceCache {
+  id        String   @id @default(cuid())
+  symbol    String   @unique
+  data      Json
+  cachedAt  DateTime @default(now()) @map("cached_at")
+  expiresAt DateTime @map("expires_at")
+
+  @@map("price_cache")
+}
